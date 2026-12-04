@@ -1,10 +1,13 @@
-name: Build Windows Release
+name: Build & Release Windows
 
 on:
   push:
     branches: [ main ]
     tags: [ 'v*' ]
   pull_request:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,8 +26,28 @@ jobs:
           mkdir -p dist
           GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H windowsgui" -o dist/Levysiivooja.exe ./cmd/spacesweeper
           GOOS=windows GOARCH=arm64 go build -ldflags="-s -w -H windowsgui" -o dist/Levysiivooja-arm64.exe ./cmd/spacesweeper
-      - name: Upload artifacts
+      - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
           name: Levysiivooja-windows
           path: dist/*.exe
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/Levysiivooja.exe \
+            dist/Levysiivooja-arm64.exe \
+            --title "Levysiivooja ${GITHUB_REF_NAME}" \
+            --notes "Windowsin yhden tiedoston levytilan analysoija (ei vaadi asennusta).
+
+          ### Lataus
+          - **Tavallinen Windows-kone (64-bit):** lataa \`Levysiivooja.exe\`
+          - **Windows ARM64 (esim. Snapdragon):** lataa \`Levysiivooja-arm64.exe\`
+
+          ### Ominaisuudet
+          - WinDirStat-tyylinen interaktiivinen levykartta (Treemap) + kansiopuu
+          - Windowsin asennetut sovellukset (64-bit, 32-bit, HKCU & Store) todellisella levyltä mitatulla koolla + Poista asennus -nappi
+          - Pelilauncherit & piilotetut tilasyöpöt: Steam (\`common\`, \`downloading\`, \`workshop\`, \`shadercache\`, orvot kansiot), Epic Games (\`.egstore\`, \`VaultCache\`, orvot), Xbox, EA/Origin, Ubisoft, GOG, Battle.net, Riot, Rockstar, modit sekä shader-välimuistit & WSL2/Docker-virtuaalilevyt
+          - Suurimmat tiedostot -näkymä ja turvallinen siirto Windowsin roskakoriin"

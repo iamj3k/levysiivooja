@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Levysiivooja — Levytilan & Pelilaunchereiden Analysoija</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="8" height="10" rx="1.5"></rect>
+            <rect x="13" y="3" width="8" height="6" rx="1.5"></rect>
+            <rect x="13" y="11" width="8" height="10" rx="1.5"></rect>
+            <rect x="3" y="15" width="8" height="6" rx="1.5"></rect>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Levysiivooja</div>
+          <div class="brand-sub" id="envBadge">Windows</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">◉</span>
+          <span class="nav-label">Yleiskatsaus</span>
+        </button>
+        <button class="nav-item" data-view="treemap">
+          <span class="nav-icon">▦</span>
+          <span class="nav-label">Levykartta</span>
+          <span class="nav-badge" id="badgeTreemap">—</span>
+        </button>
+        <button class="nav-item" data-view="launchers">
+          <span class="nav-icon">🎮</span>
+          <span class="nav-label">Pelit & Piilotetut</span>
+          <span class="nav-badge badge-warn" id="badgeLaunchers">…</span>
+        </button>
+        <button class="nav-item" data-view="apps">
+          <span class="nav-icon">📦</span>
+          <span class="nav-label">Asennetut sovellukset</span>
+          <span class="nav-badge" id="badgeApps">…</span>
+        </button>
+        <button class="nav-item" data-view="files">
+          <span class="nav-icon">📄</span>
+          <span class="nav-label">Suurimmat tiedostot</span>
+          <span class="nav-badge" id="badgeFiles">—</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="scan-mini" id="sidebarScanBox" hidden>
+          <div class="scan-mini-head">
+            <span class="pulse-dot"></span>
+            <span>Skannataan…</span>
+            <button class="btn-link-danger" id="btnCancelScanSide">Peruuta</button>
+          </div>
+          <div class="scan-mini-stats" id="sidebarScanStats">0 tiedostoa</div>
+          <div class="scan-mini-path" id="sidebarScanPath"></div>
+        </div>
+        <button class="btn btn-ghost btn-full" id="btnQuitApp">Sulje sovellus</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-title" id="viewTitle">Yleiskatsaus</div>
+        <div class="topbar-actions">
+          <div class="scan-picker">
+            <input type="text" id="customScanPath" class="input" placeholder="Esim. C:\ tai D:\Games" />
+            <button class="btn btn-primary" id="btnStartCustomScan">Skannaa polku</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Live Scan Progress Banner -->
+      <div class="progress-banner" id="scanBanner" hidden>
+        <div class="progress-banner-top">
+          <div>
+            <strong id="scanBannerTitle">Skannataan levyä…</strong>
+            <span class="muted" id="scanBannerPath"></span>
+          </div>
+          <div class="progress-banner-right">
+            <span id="scanBannerStats" class="mono"></span>
+            <button class="btn btn-danger btn-sm" id="btnCancelScan">Peruuta</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-indeterminate"></div>
+        </div>
+      </div>
+
+      <!-- VIEW 1: OVERVIEW -->
+      <section class="view active" id="view-overview">
+        <div class="section-header">
+          <h2>Kiintolevyt ja asemat</h2>
+          <button class="btn btn-ghost btn-sm" id="btnRefreshDrives">Päivitä asemat</button>
+        </div>
+        <div class="drives-grid" id="drivesGrid"></div>
+
+        <div class="overview-split">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Nopeat tilansäästöt</h3>
+                <p class="muted">Steamin latausjäänteet, Epicin .egstore-kansiot, shader-välimuistit ja väliaikaistiedostot</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnGoLaunchers">Näytä kaikki →</button>
+            </div>
+            <div id="quickWinsList" class="quick-list">
+              <div class="empty-inline">Etsitään piilotettuja latauksia ja välimuisteja…</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Tiedostotyypit (viimeisin skannaus)</h3>
+                <p class="muted" id="overviewScanMeta">Valitse asema yltä käynnistääksesi levykartan</p>
+              </div>
+              <button class="btn btn-ghost btn-sm" id="btnGoTreemap">Avaa levykartta →</button>
+            </div>
+            <div id="categoryBreakdown" class="cat-bars">
+              <div class="empty-inline">Ei vielä skannausta — klikkaa aseman "Skannaa levy" -painiketta.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: TREEMAP + FOLDER TREE -->
+      <section class="view" id="view-treemap">
+        <div class="treemap-toolbar">
+          <div class="breadcrumbs" id="treemapBreadcrumbs">
+            <span class="muted">Skannaa asema nähdäksesi WinDirStat-tyylisen levykartan</span>
+          </div>
+          <div class="toolbar-right">
+            <button class="btn btn-ghost btn-sm" id="btnTreemapUp" disabled>↑ Ylös</button>
+            <select id="treemapDepth" class="select select-sm" title="Karttasyvyys">
+              <option value="2">Syvyys: 2</option>
+              <option value="3" selected>Syvyys: 3</option>
+              <option value="4">Syvyys: 4</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="legend-bar" id="treemapLegend"></div>
+
+        <!-- Canvas Treemap -->
+        <div class="treemap-stage" id="treemapStage">
+          <canvas id="treemapCanvas"></canvas>
+          <div class="treemap-empty" id="treemapEmpty">
+            <div class="empty-icon">▦</div>
+            <h3>Levykartta on tyhjä</h3>
+            <p class="muted">Skannaa jokin levy Yleiskatsaus-välilehdeltä tai yläpalkista nähdäksesi kaikki suuret kansiot ja tiedostot yhdellä silmäyksellä.</p>
+          </div>
+          <div class="treemap-tooltip" id="treemapTooltip" hidden></div>
+        </div>
+
+        <!-- Selected Node Bar -->
+        <div class="selected-bar" id="selectedBar" hidden>
+          <div class="selected-info">
+            <span class="selected-name" id="selName"></span>
+            <span class="selected-size mono" id="selSize"></span>
+            <span class="selected-path muted mono" id="selPath"></span>
+          </div>
+          <div class="selected-actions">
+            <button class="btn btn-ghost btn-sm" id="btnSelZoom">Avaa kartassa</button>
+            <button class="btn btn-ghost btn-sm" id="btnSelOpen">Avaa Explorerissa</button>
+            <button class="btn btn-danger btn-sm" id="btnSelDelete">Poista…</button>
+          </div>
+        </div>
+
+        <!-- Synchronized Folder Tree -->
+        <div class="card tree-card">
+          <div class="card-header">
+            <h3 id="treeTableTitle">Kansion sisältö (suurimmat ensin)</h3>
+            <span class="muted mono" id="treeTableMeta"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Nimi</th>
+                  <th style="width:180px">Osuus</th>
+                  <th style="width:110px;text-align:right">Koko</th>
+                  <th style="width:100px;text-align:right">Tiedostoja</th>
+                  <th style="width:170px;text-align:right">Toiminnot</th>
+                </tr>
+              </thead>
+              <tbody id="treeTableBody">
+                <tr><td colspan="5" class="empty-cell">Ei skannaustuloksia vielä.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: GAME LAUNCHERS & HIDDEN SPACE HOGS -->
+      <section class="view" id="view-launchers">
+        <div class="summary-strip" id="launchersSummary">
+          <div class="stat-card">
+            <div class="stat-label">Pelit & Piilotetut yhteensä</div>
+            <div class="stat-value" id="statLauncherTotal">—</div>
+          </div>
+          <div class="stat-card stat-card-green">
+            <div class="stat-label">Turvallisesti siivottavissa (latausjäänteet & välimuistit)</div>
+            <div class="stat-value" id="statLauncherCleanable">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Löydettyjä kohteita</div>
+            <div class="stat-value" id="statLauncherCount">—</div>
+          </div>
+          <div class="stat-actions">
+            <button class="btn btn-primary btn-sm" id="btnRefreshLaunchers">Skannaa uudelleen</button>
+          </div>
+        </div>
+
+        <div class="filter-pills" id="launcherPills"></div>
+
+        <div class="filter-bar">
+          <input type="text" id="launcherSearch" class="input" placeholder="Hae peliä, kansiota tai polkua…" />
+          <select id="launcherKindFilter" class="select">
+            <option value="all">Kaikki tyypit</option>
+            <option value="cleanable">Vain turvalliset siivoukset (latausjäänteet / cache)</option>
+            <option value="game">Asennetut pelit</option>
+            <option value="orphan">Orvot kansiot (launcher unohtanut)</option>
+            <option value="download">Latausjäänteet (downloading / .egstore)</option>
+            <option value="workshop">Workshop & modit</option>
+            <option value="vm_disk">Virtuaalilevyt (Docker / WSL2)</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kohde & Polku</th>
+                  <th style="width:140px">Launcher</th>
+                  <th style="width:180px">Tyyppi</th>
+                  <th style="width:110px;text-align:right">Koko</th>
+                  <th style="width:190px;text-align:right">Toiminnot</th>
+                </tr>
+              </thead>
+              <tbody id="launchersTableBody">
+                <tr><td colspan="5" class="empty-cell">Skannataan Steam, Epic Games, Xbox, EA, Ubisoft, GOG, Battle.net, Riot, Rockstar ja välimuistit…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: WINDOWS INSTALLED APPS -->
+      <section class="view" id="view-apps">
+        <div class="summary-strip">
+          <div class="stat-card">
+            <div class="stat-label">Asennettuja sovelluksia</div>
+            <div class="stat-value" id="statAppsCount">—</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Havaittu kokonaiskoko</div>
+            <div class="stat-value" id="statAppsTotal">—</div>
+          </div>
+          <div class="stat-actions">
+            <button class="btn btn-primary btn-sm" id="btnRefreshApps">Päivitä sovelluslista</button>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="text" id="appsSearch" class="input" placeholder="Hae sovellusta tai julkaisijaa…" />
+          <select id="appsSort" class="select">
+            <option value="size">Suurin ensin</option>
+            <option value="name">Nimi (A–Ö)</option>
+            <option value="date">Asennuspäivä (uusin ensin)</option>
+          </select>
+          <label class="checkbox-label">
+            <input type="checkbox" id="appsShowSystem" />
+            <span>Näytä järjestelmäkomponentit</span>
+          </label>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Sovellus</th>
+                  <th style="width:170px">Julkaisija</th>
+                  <th style="width:110px">Asennettu</th>
+                  <th style="width:130px;text-align:right">Koko</th>
+                  <th style="width:210px;text-align:right">Toiminnot</th>
+                </tr>
+              </thead>
+              <tbody id="appsTableBody">
+                <tr><td colspan="5" class="empty-cell">Luetaan Windowsin asennettuja sovelluksia ja mitataan todellisia kansioiden kokoja…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: LARGEST FILES -->
+      <section class="view" id="view-files">
+        <div class="filter-bar">
+          <input type="text" id="filesSearch" class="input" placeholder="Hae tiedostonimeä tai kansiota…" />
+          <select id="filesCategory" class="select">
+            <option value="all">Kaikki tiedostotyypit</option>
+            <option value="game">Pelitiedostot (.pak, .vpk, .rpf…)</option>
+            <option value="video">Videot (.mp4, .mkv, .mov…)</option>
+            <option value="disk_image">Virtuaalilevyt & ISO (.iso, .vhdx…)</option>
+            <option value="archive">Arkistot (.zip, .7z, .rar…)</option>
+            <option value="binary">Ohjelmat & asennuspaketit (.exe, .msi, .dll)</option>
+            <option value="cache">Välimuistit, lokit & temp (.tmp, .dmp, .log)</option>
+            <option value="audio">Äänitiedostot</option>
+            <option value="image">Kuvat</option>
+            <option value="other">Muut</option>
+          </select>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Tiedosto & Polku</th>
+                  <th style="width:140px">Tyyppi</th>
+                  <th style="width:110px;text-align:right">Koko</th>
+                  <th style="width:170px;text-align:right">Toiminnot</th>
+                </tr>
+              </thead>
+              <tbody id="filesTableBody">
+                <tr><td colspan="4" class="empty-cell">Skannaa levy nähdäksesi suurimmat yksittäiset tiedostot.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Delete Confirmation Modal -->
+  <div class="modal-backdrop" id="deleteModal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Vahvista poisto</h3>
+        <button class="modal-close" id="btnCloseModal">×</button>
+      </div>
+      <div class="modal-body">
+        <p>Olet poistamassa kohdetta:</p>
+        <div class="modal-target">
+          <div class="modal-target-name" id="modalTargetName"></div>
+          <div class="modal-target-path mono" id="modalTargetPath"></div>
+          <div class="modal-target-size" id="modalTargetSize"></div>
+        </div>
+        <label class="checkbox-label modal-perm">
+          <input type="checkbox" id="modalPermanentCheck" />
+          <span>Poista pysyvästi ohittaen roskakorin (ei voi palauttaa!)</span>
+        </label>
+        <p class="muted small" id="modalHint">Oletuksena kohde siirretään Windowsin roskakoriin, josta sen voi palauttaa tarvittaessa.</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelDelete">Peruuta</button>
+        <button class="btn btn-danger" id="btnConfirmDelete">Siirrä roskakoriin</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
